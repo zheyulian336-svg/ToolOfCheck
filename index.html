@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>标书智能审查</title>
+<style>
+  /* ===== 设计 token ===== */
+  :root{
+    --bg:#F5F6F9; --card:#FFFFFF; --line:#E7E9F0;
+    --brand:#2B4ACB; --brand-soft:#EEF1FE;
+    --red:#D7263D; --red-soft:#FCEDEF;
+    --amber:#C77700; --amber-soft:#FDF3E2;
+    --green:#1E8E5A; --green-soft:#E8F5EE;
+    --t1:#1B2230; --t2:#5A6478; --t3:#8A93A6;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--t1);
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+    font-size:14px; line-height:1.5; min-width:1100px;
+  }
+  button{font-family:inherit; cursor:pointer;}
+
+  /* ===== 顶部标题栏 ===== */
+  .topbar{
+    height:56px; background:var(--card); border-bottom:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 24px;
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .logo{
+    width:32px; height:32px; border-radius:8px; background:var(--brand);
+    color:#fff; font-weight:700; font-size:18px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .brand h1{font-size:17px; margin:0; font-weight:600; letter-spacing:.5px;}
+  .btn-reset{
+    background:#fff; border:1px solid var(--line); color:var(--t2);
+    padding:7px 16px; border-radius:10px; font-size:13px; transition:.15s;
+  }
+  .btn-reset:hover{border-color:var(--brand); color:var(--brand);}
+
+  /* ===== 三栏主体 ===== */
+  .layout{
+    display:grid; grid-template-columns:300px 1fr 460px;
+    gap:18px; padding:18px 24px; align-items:start;
+    max-width:1440px; margin:0 auto;
+  }
+  .col-title{font-size:13px; font-weight:600; color:var(--t2); margin:2px 0 12px; letter-spacing:.5px;}
+
+  /* ===== 左栏 文件卡片 ===== */
+  .panel{background:transparent;}
+  .file-card{
+    background:var(--card); border:1px solid var(--line); border-radius:13px;
+    padding:13px; margin-bottom:12px; display:flex; gap:11px;
+    cursor:grab; position:relative; transition:transform .12s, box-shadow .12s, opacity .12s;
+    box-shadow:0 1px 2px rgba(20,30,60,.04);
+  }
+  .file-card:hover{transform:translateY(-2px); box-shadow:0 6px 16px rgba(20,30,60,.10);}
+  .file-card:active{cursor:grabbing;}
+  .file-card.dragging{opacity:.45;}
+  .file-card.placed{opacity:.4; pointer-events:none;}
+  .fc-icon{
+    width:42px; height:42px; flex:0 0 42px; border-radius:10px;
+    background:var(--brand-soft); display:flex; align-items:center; justify-content:center;
+  }
+  .fc-icon.tender{background:var(--green-soft);}
+  .fc-body{min-width:0; flex:1;}
+  .fc-title{font-size:14px; font-weight:600; margin:1px 0 3px;}
+  .fc-desc{font-size:12px; color:var(--t3); line-height:1.4;}
+  .fc-view{
+    position:absolute; top:9px; right:9px; border:none; background:#fff;
+    border:1px solid var(--line); border-radius:7px; padding:2px 7px;
+    font-size:11px; color:var(--t2); display:flex; align-items:center; gap:3px;
+  }
+  .fc-view:hover{color:var(--brand); border-color:var(--brand);}
+  .group-label{font-size:11px; color:var(--t3); margin:14px 2px 8px; font-weight:600;}
+
+  /* ===== 中栏 工作台 ===== */
+  .dropzone{
+    background:var(--card); border:2px dashed #C7CCDA; border-radius:14px;
+    padding:22px; margin-bottom:16px; transition:.15s; text-align:center;
+  }
+  .dropzone.over{border-color:var(--brand); background:var(--brand-soft);}
+  .dropzone.active{border-style:solid; border-color:var(--green); background:var(--green-soft); text-align:left;}
+  .dz-head{display:flex; align-items:center; gap:10px; justify-content:center; color:var(--t2);}
+  .dropzone.active .dz-head{justify-content:flex-start; color:var(--green); font-weight:600;}
+  .dz-hint{font-size:13px; color:var(--t3); margin-top:6px;}
+  .dz-sub{font-size:12px; color:var(--t2); margin-top:6px;}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .chip{
+    display:flex; align-items:center; gap:6px; background:#fff;
+    border:1px solid var(--line); border-radius:20px; padding:5px 10px; font-size:12px;
+  }
+  .chip svg{width:15px; height:15px;}
+  .chip .x{
+    border:none; background:#F0F2F7; color:var(--t2); width:17px; height:17px;
+    border-radius:50%; font-size:12px; line-height:1; display:flex; align-items:center; justify-content:center;
+  }
+  .chip .x:hover{background:var(--red-soft); color:var(--red);}
+  .btn-run{
+    width:100%; background:var(--brand); color:#fff; border:none;
+    padding:13px; border-radius:12px; font-size:15px; font-weight:600;
+    box-shadow:0 4px 12px rgba(43,74,203,.25); transition:.15s;
+  }
+  .btn-run:hover{background:#2340b8;}
+  .btn-run:disabled{background:#B9C0D4; box-shadow:none; cursor:not-allowed;}
+  .workbench-note{font-size:12px; color:var(--t3); text-align:center; margin-top:10px;}
+
+  /* ===== 右栏 结果面板 ===== */
+  .result-panel{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:18px; min-height:520px; box-shadow:0 1px 2px rgba(20,30,60,.04);
+  }
+  .empty-state{
+    color:var(--t3); text-align:center; padding:120px 20px; font-size:13px; line-height:1.7;
+  }
+  .empty-state svg{opacity:.4; margin-bottom:14px;}
+
+  /* 加载动画 */
+  .loading{text-align:center; padding:90px 20px;}
+  .loading p{color:var(--t2); margin-bottom:16px; font-size:14px;}
+  .progress{height:6px; background:#EEF0F6; border-radius:4px; overflow:hidden;}
+  .progress > i{display:block; height:100%; width:0; background:var(--brand); border-radius:4px; animation:fill 1.2s ease forwards;}
+  @keyframes fill{to{width:100%;}}
+
+  /* 风险横幅 */
+  .banner{border-radius:12px; padding:14px 16px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between;}
+  .banner.high{background:var(--red-soft); color:var(--red);}
+  .banner.warn{background:var(--amber-soft); color:var(--amber);}
+  .banner.pass{background:var(--green-soft); color:var(--green);}
+  .banner .b-main{display:flex; align-items:center; gap:10px;}
+  .banner .b-title{font-size:16px; font-weight:700;}
+  .banner .b-sub{font-size:11px; opacity:.85;}
+  .banner .b-stats{display:flex; gap:14px; text-align:center;}
+  .banner .b-stats b{display:block; font-size:18px; line-height:1;}
+  .banner .b-stats span{font-size:10px; opacity:.8;}
+
+  .result-toolbar{display:flex; justify-content:flex-end; margin-bottom:12px;}
+  .btn-export{
+    background:#fff; border:1px solid var(--line); color:var(--brand);
+    padding:6px 13px; border-radius:9px; font-size:12px; display:flex; align-items:center; gap:5px;
+  }
+  .btn-export:hover{background:var(--brand-soft);}
+
+  .module-block{margin-bottom:20px;}
+  .module-head{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--t1); margin-bottom:4px;}
+  .module-head .m-count{font-size:11px; color:var(--t3); font-weight:500;}
+  .func-tag{font-size:11px; color:var(--t2); margin:10px 0 8px; display:flex; align-items:center; gap:6px;}
+  .func-tag svg{width:16px; height:16px;}
+
+  /* 问题卡片 */
+  .issue{border:1px solid var(--line); border-radius:11px; padding:12px; margin-bottom:10px;}
+  .issue-top{display:flex; align-items:center; gap:9px; margin-bottom:9px;}
+  .sev{font-size:11px; font-weight:700; padding:2px 9px; border-radius:6px; white-space:nowrap;}
+  .sev.veto{background:var(--red); color:#fff;}
+  .sev.high,.sev.mid{background:var(--amber-soft); color:var(--amber); border:1px solid #F0D9AE;}
+  .sev.low{background:#EEF0F6; color:var(--t2);}
+  .sev.pass{background:var(--green-soft); color:var(--green); border:1px solid #BBE3CC;}
+  .issue-title{font-size:13px; font-weight:600;}
+  .issue-loc{font-size:11px; color:var(--t3); margin-left:auto;}
+  .compare{display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:9px;}
+  .cmp-box{background:#FAFBFD; border:1px solid var(--line); border-radius:8px; padding:8px 10px;}
+  .cmp-box .lab{font-size:10px; color:var(--t3); margin-bottom:3px;}
+  .cmp-box .val{font-size:12px; color:var(--t1); line-height:1.45;}
+  .cmp-box.actual .val{color:var(--red);}
+  .issue.passcard .cmp-box.actual .val{color:var(--green);}
+  .advice{background:var(--brand-soft); border-radius:8px; padding:8px 10px; font-size:12px; color:var(--brand); display:flex; gap:6px;}
+  .advice b{font-weight:600; flex:0 0 auto;}
+  /* 可点击定位的问题卡片 */
+  .issue.locatable{cursor:pointer; transition:border-color .12s, box-shadow .12s, transform .12s;}
+  .issue.locatable:hover{border-color:var(--brand); box-shadow:0 4px 14px rgba(43,74,203,.12); transform:translateY(-1px);}
+  .locate{margin-top:8px; font-size:11px; color:var(--brand); display:flex; align-items:center; gap:4px; font-weight:500;}
+  .issue.passcard .locate{color:var(--green);}
+
+  /* 原文正文展示 + 高亮定位 */
+  .src-doc{display:flex; flex-direction:column; gap:6px;}
+  .src-para{border-left:3px solid transparent; padding:9px 11px; border-radius:8px; position:relative; transition:.2s;}
+  .src-loc{font-size:10px; color:var(--t3); margin-bottom:4px;}
+  .src-text{font-size:13px; color:var(--t1); line-height:1.7;}
+  .src-note{font-size:11px; color:var(--amber); margin-top:5px;}
+  .src-note.ok{color:var(--green);}
+  .src-active{background:var(--red-soft); border-left-color:var(--red); box-shadow:0 0 0 1px rgba(215,38,61,.15);}
+  .src-active.pass{background:var(--green-soft); border-left-color:var(--green); box-shadow:0 0 0 1px rgba(30,142,90,.15);}
+  .src-flag{position:absolute; top:8px; right:10px; font-size:10px; font-weight:700; color:#fff; background:var(--red); padding:2px 8px; border-radius:6px;}
+  .src-flag.pass{background:var(--green);}
+  @keyframes srcpulse{0%{box-shadow:0 0 0 0 rgba(215,38,61,.35);}100%{box-shadow:0 0 0 8px rgba(215,38,61,0);}}
+  .src-active:not(.pass){animation:srcpulse 1s ease-out 1;}
+
+  /* ===== 浮层 ===== */
+  .overlay{
+    position:fixed; inset:0; background:rgba(20,28,50,.45);
+    display:none; align-items:center; justify-content:center; z-index:50; padding:24px;
+  }
+  .overlay.open{display:flex;}
+  .modal{
+    background:#fff; border-radius:16px; width:560px; max-width:100%; max-height:84vh;
+    overflow:auto; box-shadow:0 24px 60px rgba(20,30,60,.3);
+  }
+  .modal-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff;
+  }
+  .modal-head h3{margin:0; font-size:15px;}
+  .modal-close{border:none; background:#F0F2F7; width:28px; height:28px; border-radius:8px; font-size:16px; color:var(--t2);}
+  .modal-close:hover{background:var(--red-soft); color:var(--red);}
+  .modal-body{padding:20px;}
+  .doc-meta{font-size:12px; color:var(--t2); background:var(--bg); border-radius:10px; padding:12px 14px; margin-bottom:14px; line-height:1.8;}
+  .doc-section h4{font-size:13px; margin:14px 0 6px; color:var(--t1);}
+  .doc-section ul{margin:0; padding-left:18px; color:var(--t2); font-size:12.5px; line-height:1.8;}
+  .report-line{font-size:13px; padding:7px 0; border-bottom:1px dashed var(--line); display:flex; justify-content:space-between;}
+  .report-line:last-child{border:none;}
+</style>
+</head>
+<body>
+
+<!-- 顶部标题栏 -->
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">审</div>
+    <h1>标书智能审查</h1>
+  </div>
+  <button class="btn-reset" onclick="resetDemo()">重置演示</button>
+</div>
+
+<!-- 三栏布局 -->
+<div class="layout">
+
+  <!-- 左栏：文件素材 -->
+  <div class="panel">
+    <div class="col-title">文件素材</div>
+    <div id="materials"></div>
+  </div>
+
+  <!-- 中栏：审查工作台 -->
+  <div class="panel">
+    <div class="col-title">审查工作台</div>
+
+    <div id="dzTender" class="dropzone"
+         ondragover="onDragOver(event,this)" ondragleave="onDragLeave(this)"
+         ondrop="onDropTender(event,this)">
+      <div class="dz-head">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6v3H9z"/><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M8 11l2 2 4-4"/></svg>
+        <span class="dz-label">招标文件投放区</span>
+      </div>
+      <div class="dz-hint">拖入招标文件，自动抽取审查规则</div>
+    </div>
+
+    <div id="dzBids" class="dropzone"
+         ondragover="onDragOver(event,this)" ondragleave="onDragLeave(this)"
+         ondrop="onDropBid(event,this)">
+      <div class="dz-head">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        <span class="dz-label">投标书投放区</span>
+      </div>
+      <div class="dz-hint">拖入投标书（可多份，最多 4 份）</div>
+      <div id="bidChips" class="chips"></div>
+    </div>
+
+    <button id="runBtn" class="btn-run" onclick="runReview()">开始审查</button>
+    <div class="workbench-note">演示数据为预设，拖入即产出对应预置审查结果</div>
+  </div>
+
+  <!-- 右栏：审查结果 -->
+  <div class="panel">
+    <div class="col-title">审查结果</div>
+    <div id="resultPanel" class="result-panel">
+      <div class="empty-state">
+        <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+        <div>拖入招标文件与投标书后，<br>点击「开始审查」查看结果</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 通用浮层 -->
+<div id="overlay" class="overlay" onclick="if(event.target===this)closeOverlay()">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle"></h3>
+      <button class="modal-close" onclick="closeOverlay()">×</button>
+    </div>
+    <div id="modalBody" class="modal-body"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   一、内联 SVG 图标（每个功能 / 招标文件各一枚）
+   ========================================================= */
+const ICONS = {
+  // 招标文件：剪贴板 + 勾选清单
+  tender:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E8E5A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3H9z"/><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M8 11l1.5 1.5L12 10"/><path d="M14 11h2"/><path d="M8 16l1.5 1.5L12 15"/><path d="M14 16h2"/></svg>`,
+  // ① 字体字号排版：文档轮廓 + Aa + 段落线
+  format:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B4ACB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><text x="8" y="13" font-size="7" font-weight="700" fill="#2B4ACB" stroke="none" font-family="sans-serif">Aa</text><path d="M8 16h8M8 18.5h5"/></svg>`,
+  // ② 签字盖章：圆形印章 + 五角星
+  seal:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B4ACB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="5"/><path d="M12 9.3l.9 1.9 2 .2-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.2z" fill="#2B4ACB" stroke="none"/></svg>`,
+  // ③ 资质证书：徽章 + 缎带
+  cert:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B4ACB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M12 7.2l.7 1.4 1.5.2-1.1 1 .3 1.5-1.4-.8-1.4.8.3-1.5-1.1-1 1.5-.2z" fill="#2B4ACB" stroke="none"/><path d="M9 13.5L8 21l4-2 4 2-1-7.5"/></svg>`,
+  // ④ 业绩财务：柱状图 + ¥
+  finance:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B4ACB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="13" width="3" height="7"/><rect x="10" y="9" width="3" height="11"/><path d="M16 4l3 4"/><circle cx="17.5" cy="15" r="3.5"/><path d="M17.5 13.4v3.2M16.2 14.4h2.6M16.2 15.4h2.6" stroke-width="1.1"/></svg>`
+};
+// chip 用的小图标（继承当前色）
+const ICONS_SM = {
+  format:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z"/><path d="M8 15h8M8 18h5"/></svg>`,
+  seal:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>`,
+  cert:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="9" r="5"/><path d="M9 13l-1 8 4-2 4 2-1-8"/></svg>`,
+  finance:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h16"/><rect x="6" y="12" width="3" height="8"/><rect x="11" y="8" width="3" height="12"/><rect x="16" y="14" width="3" height="6"/></svg>`
+};
+
+/* =========================================================
+   二、写死素材数据：1 份招标文件
+   ========================================================= */
+const TENDER = {
+  id:'tender',
+  title:'政务云平台建设项目（二期）· 招标文件',
+  desc:'招标编号 ZFY-2026-0312',
+  doc:{
+    meta:'招标编号：ZFY-2026-0312 ｜ 招标单位：XX市大数据管理局 ｜ 投标截止：2026-06-30',
+    sections:[
+      {h:'格式要求', items:['正文：仿宋_GB2312 小四','行距：固定值 28 磅','一级标题：黑体 三号','图表清晰可辨']},
+      {h:'签章要求', items:['封面加盖投标单位公章','法人授权委托书需法定代表人签字 + 单位公章','投标承诺函需法定代表人签字']},
+      {h:'资质要求', items:['营业执照（有效）','ISO9001 质量管理体系认证（投标截止日内有效）','ISO27001 信息安全管理体系认证','信息系统建设和服务能力评估 CS3 级']},
+      {h:'业绩与财务要求', items:['近 3 年（2023–2025）≥ 3 个同类项目业绩，单项合同金额 ≥ 300 万元','提供近 3 年财务报表及审计报告，净利润为正','提供银行资信证明']}
+    ]
+  }
+};
+
+/* =========================================================
+   三、写死素材数据：4 份投标书（含预设审查结果）
+   sev: veto(否决)/high(高)/mid(中)/low(低)/pass(通过)
+   ========================================================= */
+const MODULES = { format:'格式审查', cert:'资质缺失检查' };
+const FUNCS = {
+  f1:{ key:'format', icon:'format', name:'字体、字号与排版规范检查', module:'format' },
+  f2:{ key:'seal',   icon:'seal',   name:'签字、盖章遗漏检查',       module:'format' },
+  f3:{ key:'cert',   icon:'cert',   name:'资质证书核查',             module:'cert' },
+  f4:{ key:'fin',    icon:'finance',name:'业绩与财务证明核查',       module:'cert' }
+};
+
+const BIDS = [
+  {
+    id:'bid1', func:'f1', icon:'format',
+    title:'投标书①《格式排版卷》', desc:'对应功能：字体字号与排版',
+    doc:{ meta:'对应审查功能：①字体、字号与排版规范检查 ｜ 点击右侧问题卡片可在下方原文中定位',
+      // body: 投标书原文（含可被高亮定位的问题点 anchor）
+      body:[
+        {loc:'P8', lead:'一级标题', anchor:'f1-title', font:'KaiTi,"楷体","楷体_GB2312",serif',
+         note:'当前：楷体 小三 ｜ 要求：黑体 三号', text:'第三章　系统总体技术方案'},
+        {loc:'P12 §3.2', lead:'正文段落', anchor:'f1-font', font:'SimSun,"宋体","宋体_GB2312",serif',
+         note:'当前：宋体 三号 ｜ 要求：仿宋_GB2312 小四',
+         text:'本项目基于分布式微服务架构构建政务云平台，采用容器化部署与统一资源调度，保障系统高可用与弹性伸缩能力。'},
+        {loc:'P12 §3.2', lead:'正文行距', anchor:'f1-leading', lh:'2.1',
+         note:'当前：1.5 倍行距 ｜ 要求：固定值 28 磅',
+         text:'平台提供数据共享、应用支撑、安全运营三大能力域，满足各委办局业务系统迁移上云需求；此段行间距明显偏大。'},
+        {loc:'P14', lead:'图 4-2 资源利用率柱状图', anchor:'f1-chart', blur:true,
+         note:'图像分辨率偏低、边缘模糊',
+         text:'▎▍▆▃▅▇▂▆　（图 4-2：各节点 CPU/内存利用率柱状图）'}
+      ]},
+    issues:[
+      {sev:'mid', anchor:'f1-font',    title:'正文字体不符', loc:'P12 §3.2', req:'仿宋_GB2312 小四', act:'宋体 三号', fix:'统一正文为仿宋_GB2312 小四并全文校验'},
+      {sev:'mid', anchor:'f1-leading', title:'行距不符', loc:'P12', req:'固定值 28 磅', act:'1.5 倍行距', fix:'改为固定值 28 磅'},
+      {sev:'mid', anchor:'f1-title',   title:'标题字体不符', loc:'P8', req:'黑体 三号', act:'楷体 小三', fix:'一级标题统一为黑体三号'},
+      {sev:'low', anchor:'f1-chart',   title:'图表模糊', loc:'P14', req:'图表清晰可辨', act:'柱状图分辨率过低', fix:'替换为高清原图'}
+    ]
+  },
+  {
+    id:'bid2', func:'f2', icon:'seal',
+    title:'投标书②《签章卷》', desc:'对应功能：签字盖章遗漏',
+    doc:{ meta:'对应审查功能：②签字、盖章遗漏检查 ｜ 点击右侧问题卡片可在下方原文中定位',
+      body:[
+        {loc:'封面', lead:'封面公章', anchor:'f2-cover', pass:true,
+         note:'已检出有效投标单位公章',
+         text:'政务云平台建设项目（二期）投标文件　——　封面右下角已加盖投标单位公章〔红章〕。'},
+        {loc:'P3', lead:'法人授权委托书', anchor:'f2-poa',
+         note:'已签字，但指定位置未检出单位公章',
+         text:'兹授权 张××（被授权人）全权代表我单位办理本项目投标相关事宜。法定代表人签字：李××　　单位公章：〔　此处空缺，未检出公章　〕'},
+        {loc:'P5', lead:'投标承诺函', anchor:'f2-promise',
+         note:'落款处未检出法定代表人签字',
+         text:'我单位郑重承诺：所提交全部投标材料真实有效，如有不实愿承担相应责任。法定代表人签字：〔　此处空缺，未检出签字　〕'}
+      ]},
+    issues:[
+      {sev:'veto', anchor:'f2-poa',     title:'法人授权委托书漏盖公章', loc:'P3', req:'签字 + 单位公章', act:'已签字、未检出公章', fix:'在指定位置加盖单位公章后重新生成 PDF'},
+      {sev:'veto', anchor:'f2-promise', title:'投标承诺函漏签字', loc:'P5', req:'法定代表人签字', act:'未检出签字', fix:'补法定代表人签字'},
+      {sev:'pass', anchor:'f2-cover',   title:'封面盖章合规', loc:'封面', req:'加盖投标单位公章', act:'已检出有效公章', fix:'无需处理'}
+    ]
+  },
+  {
+    id:'bid3', func:'f3', icon:'cert',
+    title:'投标书③《资质卷》', desc:'对应功能：资质证书核查',
+    doc:{ meta:'对应审查功能：③资质证书核查 ｜ 点击右侧问题卡片可在下方原文中定位',
+      body:[
+        {loc:'资质章节 3-1', lead:'营业执照', anchor:'f3-license', pass:true,
+         note:'在有效期内',
+         text:'营业执照（统一社会信用代码 91XXXXXXXXXXXXXX），登记状态正常，在有效期内。'},
+        {loc:'资质章节 3-2', lead:'ISO9001 质量管理体系', anchor:'f3-iso9001',
+         note:'有效期至 2026-04-30，早于投标截止日 2026-06-30，已过期',
+         text:'ISO9001 质量管理体系认证证书，证书有效期至 2026-04-30。'},
+        {loc:'资质章节 3-3', lead:'ISO27001 信息安全', anchor:'f3-iso27001',
+         note:'本投标文件未提供该证书',
+         text:'ISO27001 信息安全管理体系认证：〔　未附证书，材料缺失　〕。'},
+        {loc:'资质章节 3-4', lead:'CS 能力评估等级', anchor:'f3-cs',
+         note:'当前 CS2 级 ｜ 要求 CS3 级',
+         text:'信息系统建设和服务能力评估（CS）等级：CS2 级。'}
+      ]},
+    issues:[
+      {sev:'veto', anchor:'f3-iso9001',  title:'资质证书已过期', loc:'资质章节', req:'ISO9001 投标截止日内有效', act:'有效期至 2026-04-30，已过期', fix:'更换为有效期内的 ISO9001 证书'},
+      {sev:'veto', anchor:'f3-iso27001', title:'资质缺失', loc:'资质章节', req:'ISO27001 信息安全认证', act:'未提供', fix:'补交 ISO27001 证书'},
+      {sev:'high', anchor:'f3-cs',       title:'资质等级不达标', loc:'资质章节', req:'CS3 级', act:'CS2 级', fix:'补充 CS3 级评估证书'},
+      {sev:'pass', anchor:'f3-license',  title:'营业执照有效', loc:'资质章节', req:'营业执照（有效）', act:'营业执照在有效期内', fix:'无需处理'}
+    ]
+  },
+  {
+    id:'bid4', func:'f4', icon:'finance',
+    title:'投标书④《业绩财务卷》', desc:'对应功能：业绩与财务证明核查',
+    doc:{ meta:'对应审查功能：④业绩与财务证明核查 ｜ 点击右侧问题卡片可在下方原文中定位',
+      body:[
+        {loc:'业绩章节 P21', lead:'同类项目业绩清单', anchor:'f4-count',
+         note:'仅 2 个有效同类业绩 ｜ 要求 ≥ 3 个',
+         text:'近三年同类项目业绩：项目A（2024，政务云一期）、项目B（2023，市级数据中心）。合计 2 个有效同类业绩。'},
+        {loc:'P22', lead:'项目B 合同金额', anchor:'f4-amount',
+         note:'280 万元 ｜ 要求单项 ≥ 300 万元',
+         text:'项目B 合同金额：人民币 280 万元（合同复印件见附件 B）。'},
+        {loc:'财务章节 4-2', lead:'财务证明材料', anchor:'f4-audit',
+         note:'仅有财务报表，缺审计报告',
+         text:'已附 2023–2025 年度财务报表；审计报告：〔　未附，材料缺失　〕。'},
+        {loc:'财务章节 4-3', lead:'银行资信证明', anchor:'f4-credit', pass:true,
+         note:'材料齐全',
+         text:'已提供开户银行出具的银行资信证明，加盖银行业务章，材料齐全。'}
+      ]},
+    issues:[
+      {sev:'veto', anchor:'f4-count',  title:'同类业绩数量不足', loc:'业绩章节 P21', req:'近 3 年 ≥ 3 个同类项目', act:'2 个有效同类业绩', fix:'补充 1 个满足时间窗与同类口径的业绩'},
+      {sev:'high', anchor:'f4-amount', title:'单项金额不达标', loc:'P22', req:'单项 ≥ 300 万元', act:'项目 B 为 280 万元', fix:'替换为达标项目或补充说明'},
+      {sev:'high', anchor:'f4-audit',  title:'缺审计报告', loc:'财务章节', req:'提供审计报告', act:'仅有财务报表、缺审计报告', fix:'补交近 3 年审计报告'},
+      {sev:'pass', anchor:'f4-credit', title:'银行资信证明齐全', loc:'财务章节', req:'提供银行资信证明', act:'银行资信证明齐全', fix:'无需处理'}
+    ]
+  }
+];
+
+/* =========================================================
+   四、状态管理
+   ========================================================= */
+const SEV_LABEL = {veto:'否决', high:'高', mid:'中', low:'低', pass:'✓ 通过'};
+const state = { tenderPlaced:false, bids:[] };  // bids: 已拖入的投标书 id 数组
+
+/* 渲染左栏文件卡片 */
+function renderMaterials(){
+  const wrap = document.getElementById('materials');
+  let html = `<div class="group-label">招标文件</div>`;
+  html += fileCard(TENDER.id, ICONS.tender, TENDER.title, TENDER.desc, true);
+  html += `<div class="group-label">投标书</div>`;
+  BIDS.forEach(b=>{ html += fileCard(b.id, ICONS[b.icon], b.title, b.desc, false); });
+  wrap.innerHTML = html;
+}
+function fileCard(id, icon, title, desc, isTender){
+  return `<div class="file-card" id="card-${id}" draggable="true"
+            ondragstart="onDragStart(event,'${id}')" ondragend="onDragEnd(this)">
+      <div class="fc-icon ${isTender?'tender':''}">${icon}</div>
+      <div class="fc-body">
+        <div class="fc-title">${title}</div>
+        <div class="fc-desc">${desc}</div>
+      </div>
+      <button class="fc-view" onclick="viewDoc('${id}')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>查看
+      </button>
+    </div>`;
+}
+
+/* =========================================================
+   五、拖拽交互（HTML5 原生 drag-and-drop）
+   ========================================================= */
+let dragId = null;
+function onDragStart(e, id){ dragId = id; e.dataTransfer.setData('text/plain', id); e.target.classList.add('dragging'); }
+function onDragEnd(el){ el.classList.remove('dragging'); }
+function onDragOver(e, zone){ e.preventDefault(); zone.classList.add('over'); }
+function onDragLeave(zone){ zone.classList.remove('over'); }
+
+/* 拖入招标文件区 */
+function onDropTender(e, zone){
+  e.preventDefault(); zone.classList.remove('over');
+  const id = e.dataTransfer.getData('text/plain');
+  if(id !== 'tender'){ flash(zone); return; }   // 只接受招标文件
+  state.tenderPlaced = true;
+  markPlaced('tender');
+  renderTenderZone();
+}
+function renderTenderZone(){
+  const z = document.getElementById('dzTender');
+  z.classList.add('active');
+  z.innerHTML = `<div class="dz-head">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l2.5 2.5L16 9"/></svg>
+      <span>✓ 已解析招标文件</span></div>
+    <div class="dz-sub">${TENDER.title}</div>
+    <div class="dz-sub">抽取规则 36 条（格式 11 · 签章 6 · 资质 12 · 业绩财务 7）</div>`;
+}
+
+/* 拖入投标书区 */
+function onDropBid(e, zone){
+  e.preventDefault(); zone.classList.remove('over');
+  const id = e.dataTransfer.getData('text/plain');
+  if(id === 'tender'){ flash(zone); return; }          // 招标文件不能放这
+  if(state.bids.includes(id)) return;                  // 已存在
+  if(state.bids.length >= 4) return;                   // 上限 4 份
+  state.bids.push(id);
+  markPlaced(id);
+  renderBidChips();
+}
+function renderBidChips(){
+  const wrap = document.getElementById('bidChips');
+  wrap.innerHTML = state.bids.map(id=>{
+    const b = BIDS.find(x=>x.id===id);
+    return `<span class="chip">${ICONS_SM[b.icon]}<span>${b.title}</span>
+      <button class="x" onclick="removeBid('${id}')">×</button></span>`;
+  }).join('');
+}
+function removeBid(id){
+  state.bids = state.bids.filter(x=>x!==id);
+  unmarkPlaced(id);
+  renderBidChips();
+  // 移除后：若已有结果则重新计算，否则保持
+  if(document.querySelector('#resultPanel .banner')) runReview(true);
+}
+
+/* 卡片置灰 / 恢复 */
+function markPlaced(id){ const c=document.getElementById('card-'+id); if(c) c.classList.add('placed'); }
+function unmarkPlaced(id){ const c=document.getElementById('card-'+id); if(c) c.classList.remove('placed'); }
+/* 投放错误时的红框闪烁 */
+function flash(zone){ zone.style.borderColor='var(--red)'; setTimeout(()=>zone.style.borderColor='', 350); }
+
+/* =========================================================
+   六、审查逻辑 + 结果渲染
+   ========================================================= */
+function runReview(silent){
+  const panel = document.getElementById('resultPanel');
+  if(!state.tenderPlaced){ toast(panel,'请先拖入招标文件'); return; }
+  if(state.bids.length === 0){
+    if(silent){ resetResultPanel(); return; }
+    toast(panel,'请至少拖入一份投标书'); return;
+  }
+  if(silent){ renderResult(panel); return; }
+  // 加载动画 ~1.2s
+  panel.innerHTML = `<div class="loading"><p>分析中…正在比对招标规则与投标内容</p>
+      <div class="progress"><i></i></div></div>`;
+  setTimeout(()=>renderResult(panel), 1200);
+}
+
+function renderResult(panel){
+  // 汇总当前所有已拖入投标书的问题
+  const placed = state.bids.map(id=>BIDS.find(b=>b.id===id));
+  let allIssues = [];
+  placed.forEach(b=> b.issues.forEach(it=> allIssues.push({...it, func:b.func, bid:b.id})) );
+
+  // 统计（实时计算，不写死）
+  const vetoCount = allIssues.filter(i=>i.sev==='veto').length;
+  const warnCount = allIssues.filter(i=>['high','mid','low'].includes(i.sev)).length;
+  const probCount = allIssues.filter(i=>i.sev!=='pass').length;  // 检出问题数（不含通过项）
+
+  // 风险判定
+  let bClass='pass', bTitle='合规通过', bSub='ALL PASS', bIcon='✓';
+  if(vetoCount>0){ bClass='high'; bTitle='废标风险'; bSub='HIGH RISK'; bIcon='!'; }
+  else if(warnCount>0){ bClass='warn'; bTitle='需整改'; bSub='NEED FIX'; bIcon='△'; }
+
+  let html = `<div class="result-toolbar">
+      <button class="btn-export" onclick="showReport()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>导出报告
+      </button></div>`;
+
+  html += `<div class="banner ${bClass}">
+      <div class="b-main">
+        <div class="b-title">${bIcon} ${bTitle}</div>
+        <div class="b-sub">${bSub}</div>
+      </div>
+      <div class="b-stats">
+        <div><b>${probCount}</b><span>检出问题</span></div>
+        <div><b>${vetoCount}</b><span>否决项</span></div>
+        <div><b>${warnCount}</b><span>一般预警</span></div>
+      </div>
+    </div>`;
+
+  // 按两大模块分组
+  ['format','cert'].forEach(modKey=>{
+    const funcsInMod = Object.keys(FUNCS).filter(fk=>FUNCS[fk].module===modKey);
+    // 本模块命中的功能（有问题的）
+    const hitFuncs = funcsInMod.filter(fk=> allIssues.some(i=>i.func===fk));
+    if(hitFuncs.length===0) return;
+    const modIssueCount = allIssues.filter(i=>hitFuncs.includes(i.func) && i.sev!=='pass').length;
+
+    html += `<div class="module-block">
+      <div class="module-head">${moduleIcon(modKey)} ${MODULES[modKey]}
+        <span class="m-count">· 命中 ${modIssueCount} 项</span></div>`;
+
+    hitFuncs.forEach(fk=>{
+      const f = FUNCS[fk];
+      let items = allIssues.filter(i=>i.func===fk);
+      // 否决项排最前，通过项最后
+      const order={veto:0,high:1,mid:2,low:3,pass:4};
+      items.sort((a,b)=>order[a.sev]-order[b.sev]);
+      html += `<div class="func-tag">${ICONS_SM[f.icon]}<span>${f.name}</span></div>`;
+      items.forEach(it=>{ html += issueCard(it); });
+    });
+    html += `</div>`;
+  });
+
+  panel.innerHTML = html;
+}
+
+function issueCard(it){
+  const isPass = it.sev==='pass';
+  // 可点击 → 在原文中定位高亮该问题点
+  const clickable = it.anchor && it.bid;
+  const locateLabel = isPass ? '在原文中查看合规点 ›' : '在原文中定位问题点 ›';
+  return `<div class="issue ${isPass?'passcard':''} ${clickable?'locatable':''}"
+        ${clickable?`onclick="viewDocAt('${it.bid}','${it.anchor}')" title="点击在原文中定位"`:''}>
+    <div class="issue-top">
+      <span class="sev ${it.sev}">${SEV_LABEL[it.sev]}</span>
+      <span class="issue-title">${it.title}</span>
+      <span class="issue-loc">${it.loc}</span>
+    </div>
+    <div class="compare">
+      <div class="cmp-box"><div class="lab">招标要求</div><div class="val">${it.req}</div></div>
+      <div class="cmp-box actual"><div class="lab">投标实际</div><div class="val">${it.act}</div></div>
+    </div>
+    <div class="advice"><b>修改建议</b><span>${it.fix}</span></div>
+    ${clickable?`<div class="locate">${locateIcon()} ${locateLabel}</div>`:''}
+  </div>`;
+}
+function locateIcon(){
+  return `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>`;
+}
+function moduleIcon(key){
+  return key==='format'
+    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2B4ACB" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z"/><path d="M8 14h8M8 17h5"/></svg>`
+    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2B4ACB" stroke-width="1.8"><circle cx="12" cy="9" r="5"/><path d="M9 13l-1 8 4-2 4 2-1-8"/></svg>`;
+}
+
+/* 短暂提示（投放校验） */
+function toast(panel, msg){
+  const old = panel.innerHTML;
+  panel.innerHTML = `<div class="empty-state" style="color:var(--amber)">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+      <div>${msg}</div></div>`;
+  // 若已有有效结果则恢复，否则保持空态
+  setTimeout(()=>{ if(!state.tenderPlaced || state.bids.length===0) resetResultPanel(); else renderResult(panel); }, 1600);
+}
+
+/* =========================================================
+   七、查看浮层 / 报告浮层 / 重置
+   ========================================================= */
+// 单纯「查看」：展示文档原文，无高亮
+function viewDoc(id){ openDoc(id, null); }
+
+// 从问题卡片进入：展示原文并高亮 + 滚动到指定问题点
+function viewDocAt(id, anchor){ openDoc(id, anchor); }
+
+function openDoc(id, activeAnchor){
+  const data = id==='tender' ? TENDER : BIDS.find(b=>b.id===id);
+  document.getElementById('modalTitle').textContent = data.title + '（原文）';
+  let html = `<div class="doc-meta">${data.doc.meta}</div>`;
+
+  if(data.doc.body){
+    // 投标书：渲染可定位的原文正文
+    html += `<div class="src-doc">`;
+    data.doc.body.forEach(p=>{
+      const active = p.anchor === activeAnchor;
+      const cls = ['src-para'];
+      if(active) cls.push(p.pass ? 'src-active pass' : 'src-active');
+      let style='';
+      if(p.font) style += `font-family:${p.font};`;
+      if(p.lh)   style += `line-height:${p.lh};`;
+      if(p.blur) style += `filter:blur(0.7px);`;
+      html += `<div class="${cls.join(' ')}" id="src-${id}-${p.anchor}">
+          ${active ? `<span class="src-flag ${p.pass?'pass':''}">${p.pass?'✓ 合规点':'✕ 问题点'}</span>` : ''}
+          <div class="src-loc">${p.loc} · ${p.lead}</div>
+          <div class="src-text" style="${style}">${p.text}</div>
+          ${p.note ? `<div class="src-note ${p.pass?'ok':''}">${p.note}</div>` : ''}
+        </div>`;
+    });
+    html += `</div>`;
+  } else if(data.doc.sections){
+    // 招标文件：仍以要求清单展示
+    data.doc.sections.forEach(s=>{
+      html += `<div class="doc-section"><h4>${s.h}</h4><ul>${s.items.map(i=>`<li>${i}</li>`).join('')}</ul></div>`;
+    });
+  }
+
+  document.getElementById('modalBody').innerHTML = html;
+  openOverlay();
+
+  // 滚动定位到高亮段落
+  if(activeAnchor){
+    const target = document.getElementById('src-'+id+'-'+activeAnchor);
+    if(target) setTimeout(()=>target.scrollIntoView({behavior:'smooth', block:'center'}), 80);
+  }
+}
+
+function showReport(){
+  const placed = state.bids.map(id=>BIDS.find(b=>b.id===id));
+  let all=[]; placed.forEach(b=>b.issues.forEach(i=>all.push(i)));
+  const veto=all.filter(i=>i.sev==='veto').length;
+  const warn=all.filter(i=>['high','mid','low'].includes(i.sev)).length;
+  const prob=all.filter(i=>i.sev!=='pass').length;
+  const verdict = veto>0?'废标风险（HIGH RISK）':(warn>0?'需整改（NEED FIX）':'合规通过');
+  document.getElementById('modalTitle').textContent='审查报告 · 摘要';
+  document.getElementById('modalBody').innerHTML =
+    `<div class="doc-meta">招标项目：${TENDER.title}<br>参审投标书：${placed.length} 份 ｜ 生成时间：${new Date().toLocaleString('zh-CN')}</div>
+     <div class="report-line"><span>总体判定</span><b style="color:${veto>0?'var(--red)':(warn>0?'var(--amber)':'var(--green)')}">${verdict}</b></div>
+     <div class="report-line"><span>检出问题数</span><b>${prob}</b></div>
+     <div class="report-line"><span>否决项</span><b style="color:var(--red)">${veto}</b></div>
+     <div class="report-line"><span>一般预警</span><b style="color:var(--amber)">${warn}</b></div>
+     <div class="report-line"><span>参审投标书</span><span>${placed.map(b=>b.title).join('、')}</span></div>
+     <p style="font-size:12px;color:var(--t3);margin-top:14px">（演示版报告浮层，正式版可一键导出 PDF / Word）</p>`;
+  openOverlay();
+}
+
+function openOverlay(){ document.getElementById('overlay').classList.add('open'); }
+function closeOverlay(){ document.getElementById('overlay').classList.remove('open'); }
+// Esc 关闭浮层
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeOverlay(); });
+
+function resetResultPanel(){
+  document.getElementById('resultPanel').innerHTML =
+    `<div class="empty-state">
+      <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+      <div>拖入招标文件与投标书后，<br>点击「开始审查」查看结果</div>
+    </div>`;
+}
+
+function resetDemo(){
+  state.tenderPlaced=false; state.bids=[];
+  // 招标投放区复位
+  const t=document.getElementById('dzTender');
+  t.classList.remove('active');
+  t.innerHTML = `<div class="dz-head">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6v3H9z"/><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M8 11l2 2 4-4"/></svg>
+      <span class="dz-label">招标文件投放区</span></div>
+    <div class="dz-hint">拖入招标文件，自动抽取审查规则</div>`;
+  document.getElementById('bidChips').innerHTML='';
+  resetResultPanel();
+  // 卡片恢复
+  document.querySelectorAll('.file-card').forEach(c=>c.classList.remove('placed'));
+}
+
+/* 初始化 */
+renderMaterials();
+</script>
+</body>
+</html>
